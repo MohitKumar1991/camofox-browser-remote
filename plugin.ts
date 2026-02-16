@@ -29,6 +29,7 @@ interface PluginConfig {
   url?: string;
   autoStart?: boolean;
   port?: number;
+  mode?: "local" | "remote";
 }
 
 interface ToolResult {
@@ -180,14 +181,28 @@ function toToolResult(data: unknown): ToolResult {
 
 export default function register(api: PluginApi) {
   const cfg = api.pluginConfig ?? (api.config as unknown as PluginConfig);
+  const envCfg = loadConfig();
   const port = cfg.port || 9377;
   const baseUrl = cfg.url || `http://localhost:${port}`;
-  const autoStart = cfg.autoStart !== false; // default true
+  const remoteMode = cfg.mode === "remote" || envCfg.mode === "remote";
+  const autoStart = !remoteMode && cfg.autoStart !== false;
   const pluginDir = getPluginDir();
   const fallbackUserId = `camofox-${randomUUID()}`;
 
-  // Auto-start server if configured (default: true)
-  if (autoStart) {
+  if (remoteMode) {
+    api.log?.info?.(`Connecting to remote Camoufox server at ${baseUrl}`);
+    (async () => {
+      const reachable = await checkServerRunning(baseUrl);
+      if (reachable) {
+        api.log?.info?.(`Remote Camoufox server is reachable at ${baseUrl}`);
+      } else {
+        api.log?.error?.(
+          `Remote Camoufox server not reachable at ${baseUrl}. ` +
+          `Ensure the server is running and the Tailscale network is connected.`
+        );
+      }
+    })();
+  } else if (autoStart) {
     (async () => {
       const alreadyRunning = await checkServerRunning(baseUrl);
       if (alreadyRunning) {
@@ -490,6 +505,10 @@ export default function register(api: PluginApi) {
           }
           break;
         case "start":
+          if (remoteMode) {
+            api.log?.info?.(`Remote mode: server is managed externally at ${baseUrl}`);
+            return;
+          }
           if (serverProcess) {
             api.log?.info?.("Camoufox server already running (managed)");
             return;
@@ -612,6 +631,10 @@ export default function register(api: PluginApi) {
           .command("start")
           .description("Start the camofox server")
           .action(async () => {
+            if (remoteMode) {
+              console.log(`Remote mode: server is managed externally at ${baseUrl}`);
+              return;
+            }
             if (serverProcess) {
               console.log("Camoufox server already running (managed by plugin)");
               return;
@@ -651,6 +674,7 @@ export default function register(api: PluginApi) {
             console.log("================================");
             console.log("");
             console.log("Current settings:");
+            console.log(`  Mode: ${remoteMode ? "remote" : "local"}`);
             console.log(`  Server URL: ${baseUrl}`);
             console.log(`  Port: ${port}`);
             console.log(`  Auto-start: ${autoStart}`);

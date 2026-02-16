@@ -19,6 +19,12 @@
         "type": "boolean",
         "description": "Auto-start the camofox-browser server with the Gateway",
         "default": true
+      },
+      "mode": {
+        "type": "string",
+        "enum": ["local", "remote"],
+        "description": "local: run browser locally (default). remote: connect to a remote Camoufox server (skips binary download, no auto-start)",
+        "default": "local"
       }
     },
     "additionalProperties": false
@@ -34,6 +40,10 @@
     },
     "autoStart": {
       "label": "Auto-start server with Gateway"
+    },
+    "mode": {
+      "label": "Mode",
+      "placeholder": "local"
     }
   }
 }

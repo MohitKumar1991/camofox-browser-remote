@@ -1497,8 +1497,9 @@ process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
 process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 const PORT = CONFIG.port;
-const server = app.listen(PORT, () => {
-  log('info', 'server started', { port: PORT, pid: process.pid, nodeVersion: process.version });
+const HOST = CONFIG.host || undefined;
+const server = app.listen(PORT, HOST, () => {
+  log('info', 'server started', { host: HOST || '0.0.0.0', port: PORT, pid: process.pid, nodeVersion: process.version });
   ensureBrowser().catch(err => {
     log('error', 'browser pre-launch failed', { error: err.message });
   });
