@@ -60,6 +60,72 @@ npm start  # downloads Camoufox on first run (~300MB)
 
 Default port is `9377`. See [Environment Variables](#environment-variables) for all options.
 
+### Multi-Machine Setup (Tailscale)
+
+Run the browser on your Mac and the AI agent on a remote VPC server, connected securely via [Tailscale](https://tailscale.com).
+
+**Prerequisites:** Install Tailscale on both machines and join the same tailnet. Verify connectivity with `tailscale ping <other-machine>`.
+
+**On the Mac (browser server):**
+
+```bash
+git clone https://github.com/jo-inc/camofox-browser
+cd camofox-browser
+npm install
+npm start
+# Server runs on http://0.0.0.0:9377, reachable via Tailscale IP
+```
+
+Find your Mac's Tailscale IP:
+
+```bash
+tailscale ip -4
+# e.g., 100.64.0.1
+```
+
+Or use the MagicDNS hostname (e.g., `my-mac.tail1234.ts.net`).
+
+**On the VPC (OpenClaw agent):**
+
+Install the plugin in remote mode (skips the ~300MB Camoufox binary download):
+
+```bash
+CAMOFOX_MODE=remote openclaw plugins install github:jo-inc/camofox-browser
+```
+
+Configure in `openclaw.json`:
+
+```json
+{
+  "plugins": {
+    "entries": {
+      "camofox-browser": {
+        "enabled": true,
+        "config": {
+          "url": "http://100.64.0.1:9377",
+          "mode": "remote"
+        }
+      }
+    }
+  }
+}
+```
+
+Replace `100.64.0.1` with your Mac's Tailscale IP or MagicDNS hostname.
+
+```bash
+export CAMOFOX_MODE=remote
+openclaw start
+```
+
+**Binding to a specific interface:**
+
+By default the server listens on all interfaces. To bind only to the Tailscale interface:
+
+```bash
+CAMOFOX_HOST=100.64.0.1 npm start
+```
+
 ### Docker
 
 ```bash
@@ -290,7 +356,9 @@ Reddit macros return JSON directly (no HTML parsing needed):
 
 | Variable | Description | Default |
 |----------|-------------|---------|
+| `CAMOFOX_MODE` | `local` (full install + browser) or `remote` (skip binary, connect to remote server) | `local` |
 | `CAMOFOX_PORT` | Server port | `9377` |
+| `CAMOFOX_HOST` | Bind address (e.g., `0.0.0.0`, Tailscale IP) | all interfaces |
 | `CAMOFOX_API_KEY` | Enable cookie import endpoint (disabled if unset) | - |
 | `CAMOFOX_ADMIN_KEY` | Required for `POST /stop` | - |
 | `CAMOFOX_COOKIES_DIR` | Directory for cookie files | `~/.camofox/cookies` |
